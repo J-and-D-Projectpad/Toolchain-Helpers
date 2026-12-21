@@ -1,0 +1,185 @@
+import { describe, it, expect } from 'vitest'
+import {
+  parseMappingPath,
+  readPath,
+  applyFieldMappings,
+  validateFieldMappings,
+  resolveImportString,
+  parseImportPayload,
+  getDitStructures,
+} from '../src/index.js'
+
+describe('parseMappingPath', () => {
+  it('parses plain, dotted and id-filtered paths', () => {
+    expect(parseMappingPath('title')).toEqual([{ name: 'title', idFilter: undefined }])
+    expect(parseMappingPath('meta.owner')).toEqual([
+      { name: 'meta', idFilter: undefined },
+      { name: 'owner', idFilter: undefined },
+    ])
+    expect(parseMappingPath('opportunities[id=O1].name')).toEqual([
+      { name: 'opportunities', idFilter: 'O1' },
+      { name: 'name', idFilter: undefined },
+    ])
+  })
+
+  it('rejects invalid syntax', () => {
+    expect(() => parseMappingPath('')).toThrow()
+    expect(() => parseMappingPath('a[x]')).toThrow()
+    expect(() => parseMappingPath('9bad')).toThrow()
+    expect(() => parseMappingPath('a..b')).toThrow()
+  })
+})
+
+describe('readPath', () => {
+  const content = {
+    title: 'Case A',
+    meta: { owner: 'Ada' },
+    opportunities: [
+      { id: 'O1', name: 'Regulatory risk' },
+      { id: 'O2', name: 'Willingness to pay' },
+    ],
+  }
+
+  it('reads plain, dotted and array-mapped paths', () => {
+    expect(readPath(content, 'title')).toBe('Case A')
+    expect(readPath(content, 'meta.owner')).toBe('Ada')
+    expect(readPath(content, 'opportunities.name')).toEqual([
+      'Regulatory risk',
+      'Willingness to pay',
+    ])
+  })
+
+  it('selects a single array element via [id=…]', () => {
+    expect(readPath(content, 'opportunities[id=O2].name')).toBe('Willingness to pay')
+    expect(readPath(content, 'opportunities[id=missing].name')).toBeUndefined()
+  })
+
+  it('returns undefined for unresolvable or syntactically broken paths', () => {
+    expect(readPath(content, 'missing')).toBeUndefined()
+    expect(readPath(content, 'title.deeper')).toBeUndefined()
+    expect(readPath(content, 'a[x]')).toBeUndefined()
+    expect(readPath(content, '')).toBeUndefined()
+  })
+})
+
+describe('applyFieldMappings (option B)', () => {
+  it('carries structured values over unmodified', () => {
+    const content = { factors: ['A', 'B'], score: { value: 42, unit: 'pts' } }
+    expect(
+      applyFieldMappings(content, [
+        { source: 'factors', target: 'strengths' },
+        { source: 'score', target: 'kpi' },
+      ]),
+    ).toEqual({ strengths: ['A', 'B'], kpi: { value: 42, unit: 'pts' } })
+  })
+
+  it('resolves dotted paths and [id=…] filters', () => {
+    const content = {
+      meta: { owner: 'Ada' },
+      opportunities: [{ id: 'O2', name: 'Willingness to pay' }],
+    }
+    expect(
+      applyFieldMappings(content, [
+        { source: 'meta.owner', target: 'responsible' },
+        { source: 'opportunities[id=O2].name', target: 'topFactor' },
+      ]),
+    ).toEqual({ responsible: 'Ada', topFactor: 'Willingness to pay' })
+  })
+
+  it('omits unresolvable sources instead of writing empty values', () => {
+    expect(
+      applyFieldMappings({ a: 1 }, [
+        { source: 'missing', target: 'x' },
+        { source: 'a', target: 'x' },
+      ]),
+    ).toEqual({ x: 1 })
+    expect(applyFieldMappings({ a: 1 }, [])).toEqual({})
+  })
+})
+
+describe('validateFieldMappings (write side)', () => {
+  const sourceFields = [
+    { name: 'title', type: 'string' },
+    { name: 'political', type: 'string' },
+  ]
+  const targetFields = [
+    { name: 'opportunities', type: 'array' },
+    { name: 'title', type: 'string' },
+  ]
+
+  it('accepts mappings whose first segments exist on both sides', () => {
+    expect(
+      validateFieldMappings([{ source: 'political', target: 'opportunities' }], sourceFields, targetFields),
+    ).toEqual({ valid: true, errors: [] })
+  })
+
+  it('accepts plain-string field lists', () => {
+    expect(
+      validateFieldMappings(
+        [{ source: 'political', target: 'opportunities' }],
+        ['political'],
+        ['opportunities'],
+      ).valid,
+    ).toBe(true)
+  })
+
+  it('rejects unknown first segments on either side', () => {
+    const bad = validateFieldMappings(
+      [{ source: 'politics', target: 'opportunity' }],
+      sourceFields,
+      targetFields,
+    )
+    expect(bad.valid).toBe(false)
+    expect(bad.errors).toHaveLength(2)
+  })
+
+  it('rejects empty lists and invalid path syntax', () => {
+    expect(validateFieldMappings([], sourceFields, targetFields).valid).toBe(false)
+    expect(
+      validateFieldMappings([{ source: 'a[x]', target: 'opportunities' }], sourceFields, targetFields)
+        .errors[0],
+    ).toMatch(/Invalid path segment/)
+  })
+})
+
+describe('resolveImportString (legacy option A)', () => {
+  it('replaces field and nested-field placeholders', () => {
+    const doc = { content: { title: 'Case A', meta: { owner: 'Ada' } } }
+    expect(resolveImportString('[title] / [meta.owner]', doc)).toBe('Case A / Ada')
+  })
+
+  it('serialises arrays and objects for JSON templates', () => {
+    const doc = { content: { strengths: ['Speed', 'Cost'] } }
+    expect(resolveImportString('{"strengths": [strengths]}', doc)).toBe(
+      '{"strengths": ["Speed","Cost"]}',
+    )
+  })
+
+  it('replaces missing values with an empty string', () => {
+    expect(resolveImportString('x=[missing]', { content: {} })).toBe('x=')
+  })
+})
+
+describe('parseImportPayload (legacy option A)', () => {
+  it('returns a JSON object as field map', () => {
+    expect(parseImportPayload('{"strengths":["A"]}', 'ignored')).toEqual({ strengths: ['A'] })
+  })
+  it('assigns a JSON array to the template name', () => {
+    expect(parseImportPayload('["A","B"]', 'strengths')).toEqual({ strengths: ['A', 'B'] })
+  })
+  it('assigns plain text to the template name', () => {
+    expect(parseImportPayload('A single factor', 'factorText')).toEqual({ factorText: 'A single factor' })
+  })
+  it('returns an empty map for empty payloads', () => {
+    expect(parseImportPayload('', 'strengths')).toEqual({})
+    expect(parseImportPayload('plain', '')).toEqual({})
+  })
+})
+
+describe('getDitStructures', () => {
+  it('returns the structures array or an empty list', () => {
+    expect(getDitStructures({ content: { structures: [{ importString: '[title]' }] } })).toHaveLength(1)
+    expect(getDitStructures({ content: {} })).toEqual([])
+    expect(getDitStructures(null)).toEqual([])
+  })
+})
