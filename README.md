@@ -56,6 +56,7 @@ if (!check.valid) throw new Error('Invalid field mappings:\n' + check.errors.joi
 ## Adoption status
 
 - **Toolchain Dashboard** — `src/utils/fieldMappings.js` re-exports this package
-- **SWOT** — `src/services/ditImport.js` delegates the B-path to this package
+- **SWOT** — `src/services/ditImport.js` re-exports this package
+- **Ranking-Tool** — `useDocPouch.ts` consumes the package for option-B DIT entries (v1.0.2, TS types)
 - **Systemic Consensing** — still has its own inline logic (additive application
   of both mechanisms); migration pending
