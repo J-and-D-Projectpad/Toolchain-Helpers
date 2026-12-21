@@ -14,9 +14,15 @@
     "type": "git",
     "url": "git+https://github.com/J-and-D-Projectpad/Toolchain-Helpers.git"
   },
-  "keywords": ["toolchain", "docpouch", "dit", "fieldMappings"],
+  "keywords": [
+    "toolchain",
+    "docpouch",
+    "dit",
+    "fieldMappings"
+  ],
   "license": "MIT",
   "devDependencies": {
     "vitest": "^4.1.12"
-  }
+  },
+  "types": "./src/index.d.ts"
 }
