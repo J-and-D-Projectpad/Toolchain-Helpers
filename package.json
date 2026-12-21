@@ -1,11 +1,14 @@
 {
   "name": "@j-and-d/toolchain-helpers",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Shared dit-import contract for Toolchain-Family tools: structured fieldMappings (option B) with path parsing/validation, legacy importString resolution (option A), and the normative precedence between them.",
   "type": "module",
   "main": "src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
   },
   "scripts": {
     "test": "vitest run"
