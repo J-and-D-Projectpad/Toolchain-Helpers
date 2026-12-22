@@ -132,6 +132,34 @@ export declare function getDitStructures(ditDoc: unknown): unknown[]
 export type DitDocPreview = { content?: unknown } | null
 
 /**
+ * Select source documents for an import. Case isolation: documents stamped
+ * with a foreign caseId are never candidates; the active case's stamped
+ * documents match exactly (title-agnostic); unstamped legacy documents fall
+ * back to case-name matching. With `multiple` all case documents (exact plus
+ * name-matched legacy) or, when nothing matches, all non-foreign documents
+ * are returned; otherwise exactly one — ambiguity throws.
+ */
+export declare function selectSourceDocs(
+  docs: Array<{ _id?: string; title?: string; content?: Record<string, unknown> }>,
+  caseName: string,
+  multiple?: boolean,
+  activeCaseId?: string,
+): unknown[]
+
+/**
+ * The documents a given case context may see: everything except documents
+ * stamped with a foreign caseId (case-private data of other groups). For
+ * pickers and listings; selection semantics live in selectSourceDocs.
+ */
+export declare function visibleCaseDocs(
+  docs: unknown[],
+  activeCaseId?: string,
+): unknown[]
+
+/** The active case from the tool URL (?case=<caseDocId>), '' when absent — SSR-safe. */
+export declare function getActiveCaseId(): string
+
+/**
  * Resolve a DIT structures[] entry in both documented forms: inline object or
  * ID reference (bare string / { _id } / { id }) fetched via fetchDocById.
  */
