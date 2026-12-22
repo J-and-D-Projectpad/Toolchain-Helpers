@@ -139,22 +139,16 @@ export type DitDocPreview = { content?: unknown } | null
  * name-matched legacy) or, when nothing matches, all non-foreign documents
  * are returned; otherwise exactly one — ambiguity throws.
  */
-export declare function selectSourceDocs(
-  docs: Array<{ _id?: string; title?: string; content?: Record<string, unknown> }>,
-  caseName: string,
-  multiple?: boolean,
-  activeCaseId?: string,
-): unknown[]
+export declare function selectSourceDocs<
+  T extends { _id?: string; title?: string; content?: Record<string, unknown> },
+>(docs: T[], caseName: string, multiple?: boolean, activeCaseId?: string): T[]
 
 /**
  * The documents a given case context may see: everything except documents
  * stamped with a foreign caseId (case-private data of other groups). For
  * pickers and listings; selection semantics live in selectSourceDocs.
  */
-export declare function visibleCaseDocs(
-  docs: unknown[],
-  activeCaseId?: string,
-): unknown[]
+export declare function visibleCaseDocs<T>(docs: T[] | null | undefined, activeCaseId?: string): T[]
 
 /** The active case from the tool URL (?case=<caseDocId>), '' when absent — SSR-safe. */
 export declare function getActiveCaseId(): string
