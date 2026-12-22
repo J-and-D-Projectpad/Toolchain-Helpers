@@ -7,6 +7,8 @@ import {
   resolveImportString,
   parseImportPayload,
   getDitStructures,
+  resolveDitEntry,
+  resolveDitEntries,
 } from '../src/index.js'
 
 describe('parseMappingPath', () => {
@@ -181,5 +183,55 @@ describe('getDitStructures', () => {
     expect(getDitStructures({ content: { structures: [{ importString: '[title]' }] } })).toHaveLength(1)
     expect(getDitStructures({ content: {} })).toEqual([])
     expect(getDitStructures(null)).toEqual([])
+  })
+})
+
+describe('resolveDitEntry / resolveDitEntries (beide Formen)', () => {
+  const docStore = new Map([
+    ['refDoc1', { _id: 'refDoc1', content: { templateName: 'Ref Import', importString: '[title]', incomingStructureId: 's1' } }],
+  ])
+  const fetchDocById = async (id) => docStore.get(id) || null
+
+  it('löst eine ID-Referenz (String) über das referenzierte 0/2-Dokument auf', async () => {
+    const entry = await resolveDitEntry('refDoc1', fetchDocById)
+    expect(entry).toEqual({ templateName: 'Ref Import', importString: '[title]', incomingStructureId: 's1' })
+  })
+
+  it('löst ein Objekt mit nur _id auf (Dashboard-Form)', async () => {
+    const entry = await resolveDitEntry({ _id: 'refDoc1' }, fetchDocById)
+    expect(entry).toEqual({ templateName: 'Ref Import', importString: '[title]', incomingStructureId: 's1' })
+  })
+
+  it('gibt Inline-Objekte unverändert zurück', async () => {
+    const inline = { templateName: 'Inline', importString: '[name]', incomingStructureId: 's2' }
+    expect(await resolveDitEntry(inline, fetchDocById)).toEqual(inline)
+  })
+
+  it('gibt null für nicht auflösbare Entries zurück', async () => {
+    expect(await resolveDitEntry('missing', fetchDocById)).toBe(null)
+    expect(await resolveDitEntry({}, fetchDocById)).toBe(null)
+    expect(await resolveDitEntry(null, fetchDocById)).toBe(null)
+  })
+
+  it('resolveDitEntries sammelt Entries und meldet unauflösbare als Warning', async () => {
+    const ditDoc = {
+      content: {
+        structures: [
+          'refDoc1',
+          { templateName: 'Inline', importString: '[x]', incomingStructureId: 's9' },
+          'missingRef',
+        ],
+      },
+    }
+    const { entries, warnings } = await resolveDitEntries(ditDoc, fetchDocById)
+    expect(entries).toHaveLength(2)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('missingRef')
+  })
+
+  it('resolveDitEntries mit leerem DIT', async () => {
+    const { entries, warnings } = await resolveDitEntries({ content: {} }, fetchDocById)
+    expect(entries).toEqual([])
+    expect(warnings).toEqual([])
   })
 })

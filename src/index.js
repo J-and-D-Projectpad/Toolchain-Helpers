@@ -226,3 +226,64 @@ export function getDitStructures(ditDoc) {
   const content = ditDoc?.content || {}
   return Array.isArray(content.structures) ? content.structures : []
 }
+
+/**
+ * Resolves a DIT structures[] entry to its inline content — accepting BOTH
+ * forms the documentation requires ("tools accept both forms"):
+ *
+ * - an **inline object** (the entry fields live directly on the entry), or
+ * - an **ID reference**: the Dashboard materialises DIT entries as separate
+ *   type 0 / subType 2 documents and stores only their `_id` — as a bare
+ *   string or as an object carrying only `_id`/`id`. The referenced document
+ *   is fetched via `fetchDocById(id)` and its `content` returned.
+ *
+ * @param {string|object} entry The raw structures[] entry.
+ * @param {(id: string) => Promise<{content?: object}|null>} fetchDocById
+ *        Fetches a DocPouch document by `_id` (e.g. dpClient.fetchDocuments).
+ * @returns {Promise<object|null>} The resolved entry content, or null when
+ *          the entry cannot be resolved (caller decides: skip + warn).
+ */
+export async function resolveDitEntry(entry, fetchDocById) {
+  if (!entry) return null
+  if (typeof entry === 'string') {
+    const doc = await fetchDocById(String(entry).trim())
+    return doc?.content || null
+  }
+  if (typeof entry === 'object') {
+    if (
+      entry.incomingStructureId ||
+      entry.importString ||
+      getFieldMappings(entry).length
+    ) {
+      return entry
+    }
+    const id = entry._id || entry.id
+    if (id) {
+      const doc = await fetchDocById(String(id))
+      return doc?.content || null
+    }
+  }
+  return null
+}
+
+/**
+ * Resolves every structures[] entry of a DIT document (see resolveDitEntry).
+ * Unresolvable entries are skipped and reported, never thrown.
+ *
+ * @returns {Promise<{entries: object[], warnings: string[]}>}
+ */
+export async function resolveDitEntries(ditDoc, fetchDocById) {
+  const entries = []
+  const warnings = []
+  for (const raw of getDitStructures(ditDoc)) {
+    const entry = await resolveDitEntry(raw, fetchDocById)
+    if (entry) {
+      entries.push(entry)
+    } else {
+      warnings.push(
+        `DIT entry could not be resolved: ${JSON.stringify(raw ?? null).slice(0, 120)}`,
+      )
+    }
+  }
+  return { entries, warnings }
+}
