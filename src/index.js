@@ -450,3 +450,13 @@ export {
   loadDitImports,
   labelImports,
 } from './ditLoading.js'
+
+// ── Choosing between several source documents (src/sourceChoice.js) ──
+
+export {
+  sourceCandidates,
+  describeSourceDoc,
+  chooseSourceDoc,
+  pickSourceDocs,
+  isImportCancelled,
+} from './sourceChoice.js'
