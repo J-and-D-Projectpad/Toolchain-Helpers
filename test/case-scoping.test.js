@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { selectSourceDocs, getActiveCaseId } from '../src/index.js'
+import { selectSourceDocs, getActiveCaseId, visibleCaseDocs } from '../src/index.js'
 
 const doc = (id, title, caseId) => ({
   _id: id,
@@ -69,6 +69,14 @@ describe('selectSourceDocs — case scoping (multi-tenant isolation)', () => {
   it('single: a stamped document wins over a name-matched legacy copy', () => {
     const chosen = selectSourceDocs([own, ownLegacy], 'PawCam', false, 'case-pawcam')
     expect(chosen.map((d) => d._id)).toEqual(['own-1'])
+  })
+})
+
+describe('visibleCaseDocs', () => {
+  it('hides foreign case-private documents, keeps own and global ones', () => {
+    const docs = [doc('own', 'A', 'case-1'), doc('foreign', 'B', 'case-2'), doc('global', 'C')]
+    expect(visibleCaseDocs(docs, 'case-1').map((d) => d._id)).toEqual(['own', 'global'])
+    expect(visibleCaseDocs(docs, '').map((d) => d._id)).toEqual(['global'])
   })
 })
 

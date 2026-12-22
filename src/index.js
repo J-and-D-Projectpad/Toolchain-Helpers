@@ -229,6 +229,17 @@ export function selectSourceDocs(docs, caseName, multiple, activeCaseId = '') {
   )
 }
 
+// The documents a given case context may see: everything except documents
+// stamped with a FOREIGN caseId (case-private data of other groups). Used for
+// pickers and listings; selection semantics live in selectSourceDocs.
+export function visibleCaseDocs(docs, activeCaseId = '') {
+  const list = Array.isArray(docs) ? docs : []
+  return list.filter((d) => {
+    const cid = d && d.content ? d.content.caseId : undefined
+    return !cid || cid === activeCaseId
+  })
+}
+
 // The active case from the tool URL (?case=<caseDocId>), '' when absent —
 // SSR-safe. Used on the write side to stamp outgoing documents with their
 // case (content.caseId) and on the read side for case-scoped selection.
