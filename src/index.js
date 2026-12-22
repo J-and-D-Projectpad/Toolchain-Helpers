@@ -171,33 +171,74 @@ export function listPaths(obj, maxDepth = 3, prefix = '') {
   return [...new Set(out)]
 }
 
-// Select source documents. With multiple: all case documents (or all documents
-// when there is no case). Without multiple: exactly one document. If several
-// documents exist and none/several match the case name, fail loudly instead of
-// silently importing an unrelated document.
-export function selectSourceDocs(docs, caseName, multiple) {
+// Select source documents for an import.
+//
+// Case isolation (multi-tenant rule): a document stamped with a DIFFERENT
+// case's caseId is never a candidate — with or without an active case.
+// Documents stamped with the ACTIVE caseId are always candidates (exact,
+// title-agnostic). Unstamped (legacy) documents go through the classic
+// case-name matching, so pre-stamp data keeps working until it is re-saved
+// or backfilled.
+//
+// With multiple: all case documents (exact plus name-matched legacy); when
+// nothing matches, all non-foreign documents (the pre-stamp behaviour).
+// Without multiple: exactly one document. If several documents exist and
+// none/several match, fail loudly instead of silently importing an
+// unrelated document.
+export function selectSourceDocs(docs, caseName, multiple, activeCaseId = '') {
   const list = Array.isArray(docs) ? docs : []
   if (!list.length) return []
+  const isForeign = (d) => {
+    const cid = d && d.content ? d.content.caseId : undefined
+    return !!cid && cid !== activeCaseId
+  }
+  const candidates = list.filter((d) => !isForeign(d))
+  if (!candidates.length) return []
+  const own = activeCaseId
+    ? candidates.filter((d) => d.content && d.content.caseId === activeCaseId)
+    : []
+  const unstamped = candidates.filter((d) => !(d.content && d.content.caseId))
   const name = String(caseName || '').toLowerCase()
   const matches = name
-    ? list.filter((d) =>
+    ? unstamped.filter((d) =>
         String(d.title || (d.content && d.content.name) || '')
           .toLowerCase()
           .includes(name)
       )
     : []
 
-  if (multiple) return matches.length ? matches : list
+  if (multiple) {
+    const pool = [...own, ...matches]
+    return pool.length ? pool : candidates
+  }
+  if (own.length === 1) return [own[0]]
+  if (own.length > 1) {
+    throw new Error(
+      `Ambiguous source document: ${own.length} documents belong to this case. Import aborted.`
+    )
+  }
   if (matches.length === 1) return [matches[0]]
   if (matches.length > 1) {
     throw new Error(
       `Ambiguous source document: ${matches.length} documents match case "${caseName}". Import aborted.`
     )
   }
-  if (list.length === 1) return [list[0]]
+  if (candidates.length === 1) return [candidates[0]]
   throw new Error(
-    `Ambiguous source document: ${list.length} documents found and none matches case "${caseName || '(no case)'}". Import aborted.`
+    `Ambiguous source document: ${candidates.length} documents found and none matches case "${caseName || '(no case)'}". Import aborted.`
   )
+}
+
+// The active case from the tool URL (?case=<caseDocId>), '' when absent —
+// SSR-safe. Used on the write side to stamp outgoing documents with their
+// case (content.caseId) and on the read side for case-scoped selection.
+export function getActiveCaseId() {
+  if (typeof window === 'undefined') return ''
+  try {
+    return new URLSearchParams(window.location.search).get('case') || ''
+  } catch {
+    return ''
+  }
 }
 
 // Merge fields from several source documents: lists are concatenated, objects

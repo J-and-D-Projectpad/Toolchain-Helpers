@@ -1,6 +1,6 @@
 {
   "name": "@j-and-d/toolchain-helpers",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Shared mapping-path core (Gen-2: filtered paths, rename/single, provenance tagging, multi-doc flows) and dit-import contract (fieldMappings precedence, entry resolution, validation) for Toolchain-Family tools.",
   "type": "module",
   "main": "src/index.js",
