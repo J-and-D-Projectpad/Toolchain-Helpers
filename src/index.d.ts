@@ -171,3 +171,46 @@ export declare function resolveDitEntries(
   ditDoc: unknown,
   fetchDocById: (id: string) => Promise<DitDocPreview>,
 ): Promise<ResolvedDitEntries>
+
+/** A docPouch document as offered in the source selection. */
+export interface SourceDoc {
+  _id?: string
+  title?: string
+  owner?: string
+  content?: Record<string, unknown>
+}
+
+/** Documents one import may choose from; documents of other cases are excluded. */
+export declare function sourceCandidates<T extends SourceDoc>(
+  docs: T[] | null | undefined,
+  caseName?: string,
+  activeCaseId?: string,
+): T[]
+
+/** Short preview of a document's first texts. */
+export declare function describeSourceDoc(doc: SourceDoc, maxTexts?: number): string
+
+/** Selection dialog; resolves with null when cancelled. */
+export declare function chooseSourceDoc<T extends SourceDoc>(
+  candidates: T[],
+  options?: { label?: string; userId?: string },
+): Promise<T | null>
+
+/**
+ * Source document(s) of an import. Without `multiple` exactly one: the user
+ * chooses when several fit. Cancelling throws (see isImportCancelled).
+ */
+export declare function pickSourceDocs<T extends SourceDoc>(
+  docs: T[] | null | undefined,
+  options?: {
+    caseName?: string
+    caseId?: string
+    multiple?: boolean
+    label?: string
+    userId?: string | (() => string | Promise<string>)
+    choose?: (candidates: T[], options: { label?: string; userId?: string }) => Promise<T | null>
+  },
+): Promise<T[]>
+
+/** True when the user cancelled the source selection. */
+export declare function isImportCancelled(error: unknown): boolean
