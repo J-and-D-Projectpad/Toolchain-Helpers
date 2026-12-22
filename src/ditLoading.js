@@ -141,6 +141,7 @@ export function ditEntriesToImports(entries, index, fallbackStructures = []) {
       return {
         id: `dit-${e.ditId}-${e.index}`,
         origin: 'dit',
+        __fromDit: true,
         scope: e.scope,
         ditId: e.ditId,
         ditName: e.ditName,

@@ -8,7 +8,7 @@ validating mappings at write time.
 Install as a GitHub dependency (pinned to a tag):
 
 ```bash
-npm i github:J-and-D-Projectpad/Toolchain-Helpers#v2.0.0
+npm i github:J-and-D-Projectpad/Toolchain-Helpers#v2.1.0
 ```
 
 ## Contract (documentation "Tool Runtime Data Access")

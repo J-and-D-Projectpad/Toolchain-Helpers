@@ -96,6 +96,7 @@ describe('ditLoading', () => {
     const imports = ditEntriesToImports(entries, structureIndex([swotTdd]))
     expect(imports[0]).toMatchObject({
       origin: 'dit',
+      __fromDit: true,
       sourceType: 2,
       sourceSubType: 1,
       sourceToolName: 'SWOT Analysis',
