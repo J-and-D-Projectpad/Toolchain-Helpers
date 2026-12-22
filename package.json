@@ -1,7 +1,7 @@
 {
   "name": "@j-and-d/toolchain-helpers",
-  "version": "1.1.1",
-  "description": "Shared dit-import contract for Toolchain-Family tools: structured fieldMappings (option B) with path parsing/validation, legacy importString resolution (option A), and the normative precedence between them.",
+  "version": "2.0.0",
+  "description": "Shared mapping-path core (Gen-2: filtered paths, rename/single, provenance tagging, multi-doc flows) and dit-import contract (fieldMappings precedence, entry resolution, validation) for Toolchain-Family tools.",
   "type": "module",
   "main": "src/index.js",
   "exports": {

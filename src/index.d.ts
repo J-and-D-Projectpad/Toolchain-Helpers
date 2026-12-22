@@ -1,13 +1,25 @@
-// Type declarations for @j-and-d/toolchain-helpers
+// Type declarations for @j-and-d/toolchain-helpers v2
+//
+// v2 = the Gen-2 mappingPath core (the PESTEL/TOWS/TAMSAMSOM reference
+// implementation) plus the unchanged dit-import contract of v1.x.
+// Behavioural delta vs v1: filtered path segments read as lists
+// (one value per list entry), and segment objects are { key, filter }
+// instead of { name, idFilter }.
 
+/** One parsed path segment: `factorDetails[category=strength]` -> key + filter. */
 export interface PathSegment {
-  name: string
-  idFilter?: string
+  key: string
+  filter?: { field: string; value: string } | null
 }
 
+/** A data-flow mapping: source path in the upstream document, target path here. */
 export interface FieldMapping {
   source: string
   target: string
+  /** Rename fields in every mapped list entry: { label: 'factorText' }. */
+  rename?: Record<string, string>
+  /** Take the first value instead of the whole list. */
+  single?: boolean
 }
 
 export interface FieldObject {
@@ -17,16 +29,79 @@ export interface FieldObject {
   [key: string]: unknown
 }
 
+/** Origin tag written onto mapped list-entry objects. */
+export interface FieldProvenance {
+  docId: string | undefined
+  field: string
+  id?: unknown
+}
+
+// ── Path parsing ──
+
+export declare function splitPath(path: string): PathSegment[]
+
+/** Alias of splitPath — kept for the v1 call sites. */
 export declare function parseMappingPath(path: string): PathSegment[]
 
+// ── Path reading / writing ──
+
+/** Tolerant read: unresolvable or broken paths yield undefined. */
 export declare function readPath(content: unknown, path: string): unknown
 
-export declare function getFieldMappings(entry: unknown): FieldMapping[]
+/** Write at a target path (builds nested objects; lists are concatenated). */
+export declare function writePath(
+  target: Record<string, unknown>,
+  path: string,
+  value: unknown,
+): Record<string, unknown>
 
+// ── Field-mapping application (option B) ──
+
+export declare function renameFields(
+  item: Record<string, unknown>,
+  rename: Record<string, string> | undefined | null,
+): Record<string, unknown>
+
+/**
+ * Apply all mappings of one data flow to a source document's content.
+ * Objects in lists are tagged with `_from: { docId, field, id }`.
+ * docId is optional (omitted in non-provenance contexts).
+ */
 export declare function applyFieldMappings(
   content: unknown,
   fieldMappings: FieldMapping[],
+  docId?: string,
 ): Record<string, unknown>
+
+/** "label->factorText, description->note" -> { label: 'factorText', description: 'note' } */
+export declare function parseRename(text: string): Record<string, string>
+
+/** List all paths of a sample document (suggestions for the mapping editor). */
+export declare function listPaths(obj: unknown, maxDepth?: number, prefix?: string): string[]
+
+// ── Multi-document flows ──
+
+/**
+ * Select source documents. With `multiple`: all case documents (or all
+ * documents when there is no case). Without: exactly one document; ambiguous
+ * selections throw instead of importing an unrelated document.
+ */
+export declare function selectSourceDocs(
+  docs: Array<{ _id?: string; title?: string; content?: Record<string, unknown> }>,
+  caseName: string,
+  multiple?: boolean,
+): unknown[]
+
+/** Merge fields from several source documents: lists concat, objects merge. */
+export declare function mergeFields(
+  target: Record<string, unknown>,
+  add: Record<string, unknown>,
+): Record<string, unknown>
+
+// ── The dit-import contract (unchanged from v1.x) ──
+
+/** The valid fieldMappings of a DIT entry ([] when absent/invalid). */
+export declare function getFieldMappings(entry: unknown): FieldMapping[]
 
 export interface ValidationResult {
   valid: boolean
@@ -39,7 +114,13 @@ export declare function validateFieldMappings(
   targetFields: (FieldObject | string)[],
 ): ValidationResult
 
-export declare function resolveImportString(template: string, sourceDoc: unknown): string
+/**
+ * Legacy option A: resolve `[field]` / `[a.b]` placeholders. Accepts a full
+ * document (reads `.content`) or a content object directly. Non-string values
+ * are JSON-serialised so JSON import templates keep their shape; structured
+ * imports belong in fieldMappings (normative precedence).
+ */
+export declare function resolveImportString(template: string, sourceDocOrContent: unknown): string
 
 export declare function parseImportPayload(
   resolved: string,
@@ -50,6 +131,10 @@ export declare function getDitStructures(ditDoc: unknown): unknown[]
 
 export type DitDocPreview = { content?: unknown } | null
 
+/**
+ * Resolve a DIT structures[] entry in both documented forms: inline object or
+ * ID reference (bare string / { _id } / { id }) fetched via fetchDocById.
+ */
 export declare function resolveDitEntry(
   entry: string | object,
   fetchDocById: (id: string) => Promise<DitDocPreview>,

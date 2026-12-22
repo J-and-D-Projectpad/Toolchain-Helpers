@@ -13,22 +13,25 @@ import {
 
 describe('parseMappingPath', () => {
   it('parses plain, dotted and id-filtered paths', () => {
-    expect(parseMappingPath('title')).toEqual([{ name: 'title', idFilter: undefined }])
+    expect(parseMappingPath('title')).toEqual([{ key: 'title', filter: null }])
     expect(parseMappingPath('meta.owner')).toEqual([
-      { name: 'meta', idFilter: undefined },
-      { name: 'owner', idFilter: undefined },
+      { key: 'meta', filter: null },
+      { key: 'owner', filter: null },
     ])
     expect(parseMappingPath('opportunities[id=O1].name')).toEqual([
-      { name: 'opportunities', idFilter: 'O1' },
-      { name: 'name', idFilter: undefined },
+      { key: 'opportunities', filter: { field: 'id', value: 'O1' } },
+      { key: 'name', filter: null },
     ])
   })
 
-  it('rejects invalid syntax', () => {
-    expect(() => parseMappingPath('')).toThrow()
-    expect(() => parseMappingPath('a[x]')).toThrow()
-    expect(() => parseMappingPath('9bad')).toThrow()
-    expect(() => parseMappingPath('a..b')).toThrow()
+  it('is tolerant of odd segments (the empty ones are dropped)', () => {
+    expect(parseMappingPath('')).toEqual([])
+    expect(parseMappingPath('a[x]')).toEqual([{ key: 'a[x]', filter: null }])
+    expect(parseMappingPath('9bad')).toEqual([{ key: '9bad', filter: null }])
+    expect(parseMappingPath('a..b')).toEqual([
+      { key: 'a', filter: null },
+      { key: 'b', filter: null },
+    ])
   })
 })
 
@@ -52,8 +55,8 @@ describe('readPath', () => {
   })
 
   it('selects a single array element via [id=…]', () => {
-    expect(readPath(content, 'opportunities[id=O2].name')).toBe('Willingness to pay')
-    expect(readPath(content, 'opportunities[id=missing].name')).toBeUndefined()
+    expect(readPath(content, 'opportunities[id=O2].name')).toEqual(['Willingness to pay'])
+    expect(readPath(content, 'opportunities[id=missing].name')).toEqual([])
   })
 
   it('returns undefined for unresolvable or syntactically broken paths', () => {
@@ -85,7 +88,7 @@ describe('applyFieldMappings (option B)', () => {
         { source: 'meta.owner', target: 'responsible' },
         { source: 'opportunities[id=O2].name', target: 'topFactor' },
       ]),
-    ).toEqual({ responsible: 'Ada', topFactor: 'Willingness to pay' })
+    ).toEqual({ responsible: 'Ada', topFactor: ['Willingness to pay'] })
   })
 
   it('omits unresolvable sources instead of writing empty values', () => {
@@ -140,7 +143,7 @@ describe('validateFieldMappings (write side)', () => {
     expect(
       validateFieldMappings([{ source: 'a[x]', target: 'opportunities' }], sourceFields, targetFields)
         .errors[0],
-    ).toMatch(/Invalid path segment/)
+    ).toMatch(/unknown field/)
   })
 })
 
