@@ -47,3 +47,20 @@ export declare function parseImportPayload(
 ): Record<string, unknown>
 
 export declare function getDitStructures(ditDoc: unknown): unknown[]
+
+export type DitDocPreview = { content?: unknown } | null
+
+export declare function resolveDitEntry(
+  entry: string | object,
+  fetchDocById: (id: string) => Promise<DitDocPreview>,
+): Promise<object | null>
+
+export interface ResolvedDitEntries {
+  entries: object[]
+  warnings: string[]
+}
+
+export declare function resolveDitEntries(
+  ditDoc: unknown,
+  fetchDocById: (id: string) => Promise<DitDocPreview>,
+): Promise<ResolvedDitEntries>
