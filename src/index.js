@@ -386,3 +386,15 @@ export async function resolveDitEntries(ditDoc, fetchDocById) {
   }
   return { entries, warnings }
 }
+
+// ── DIT discovery / loading (Gen-2 reference, src/ditLoading.js) ──
+
+export {
+  normalizeToolUrl,
+  findOwnTool,
+  structureIndex,
+  selectDitEntries,
+  ditEntriesToImports,
+  loadDitImports,
+  labelImports,
+} from './ditLoading.js'
